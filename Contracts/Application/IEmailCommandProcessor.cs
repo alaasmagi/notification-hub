@@ -1,3 +1,4 @@
+using Base.Contracts.Message;
 using Domain;
 
 namespace Contracts.Application;

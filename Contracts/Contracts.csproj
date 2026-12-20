@@ -7,8 +7,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="alaasmagi.Base.Contracts.DataAccess" Version="1.3.0" />
-      <PackageReference Include="alaasmagi.Base.Contracts.DTO" Version="1.3.0" />
+      <PackageReference Include="alaasmagi.Base.Contracts.DataAccess" Version="2.2.0" />
+      <PackageReference Include="alaasmagi.Base.Contracts.DTO" Version="2.2.0" />
+      <PackageReference Include="alaasmagi.Base.Contracts.Message" Version="2.2.0" />
     </ItemGroup>
 
     <ItemGroup>

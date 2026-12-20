@@ -2,6 +2,7 @@ using System.Text.Json;
 using Application;
 using Base.Contracts.DataAccess;
 using Base.Contracts.Message;
+using Base.Keycloak.Authentication;
 using Base.Message.RabbitMQ;
 using Contracts.Application;
 using Contracts.DataAccess;
@@ -12,15 +13,10 @@ using DTO.DataAccess.Mappers;
 using External.Brevo;
 using External.RabbitMQ;
 using External.RazorLight;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using Microsoft.IdentityModel.Tokens;
 
 namespace Web.Configuration;
 
@@ -111,58 +107,25 @@ public static class ServiceConfiguration
     private static IServiceCollection AddApplicationAuthentication(this IServiceCollection services)
     {
         var keycloakAuthority = Env.GetRequired("KEYCLOAK_AUTHORITY");
-        var keycloakClientId = Env.GetRequired("KEYCLOAK_CLIENT_ID");
-        var requireHttpsMetadata = keycloakAuthority.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+        var keycloakOptions = new KeycloakOptions
+        {
+            Authority = keycloakAuthority,
+            ClientId = Env.GetRequired("KEYCLOAK_CLIENT_ID"),
+            ClientSecret = Env.GetRequired("KEYCLOAK_CLIENT_SECRET"),
+            RequireHttpsMetadata = keycloakAuthority.StartsWith("https://", StringComparison.OrdinalIgnoreCase),
+            DisablePushedAuthorization = true,
+            Scopes = ["openid", "profile", "email"],
+            NameClaimType = "preferred_username",
+            RoleClaimType = "roles",
+            AccessDeniedPath = "/Account/AccessDenied",
+            LoginPath = "/Account/Login",
+            LogoutPath = "/Account/Logout"
+        };
 
         services
-            .AddAuthentication(options =>
-            {
-                options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
-            })
-            .AddCookie(options =>
-            {
-                options.AccessDeniedPath = "/Account/AccessDenied";
-                options.LoginPath = "/Account/Login";
-                options.LogoutPath = "/Account/Logout";
-            })
-            .AddOpenIdConnect(options =>
-            {
-                options.Authority = keycloakAuthority;
-                options.ClientId = keycloakClientId;
-                options.ClientSecret = Env.GetRequired("KEYCLOAK_CLIENT_SECRET");
-                options.RequireHttpsMetadata = requireHttpsMetadata;
-                options.CallbackPath = "/signin-oidc";
-                options.SignedOutCallbackPath = "/signout-callback-oidc";
-                options.ResponseType = OpenIdConnectResponseType.Code;
-                options.PushedAuthorizationBehavior = PushedAuthorizationBehavior.Disable;
-                options.SaveTokens = true;
-                options.GetClaimsFromUserInfoEndpoint = true;
-                options.MapInboundClaims = false;
-                options.Scope.Clear();
-                options.Scope.Add("openid");
-                options.Scope.Add("profile");
-                options.Scope.Add("email");
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    NameClaimType = "preferred_username",
-                    RoleClaimType = "roles"
-                };
-            })
-            .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.Authority = keycloakAuthority;
-                options.Audience = keycloakClientId;
-                options.RequireHttpsMetadata = requireHttpsMetadata;
-                options.MapInboundClaims = false;
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuer = true,
-                    ValidateAudience = false,
-                    NameClaimType = "preferred_username",
-                    RoleClaimType = "roles"
-                };
-            });
+            .AddKeycloakOidc(keycloakOptions)
+            .AddKeycloakJwtBearer(keycloakOptions);
 
         services.AddAuthorization(options =>
         {
