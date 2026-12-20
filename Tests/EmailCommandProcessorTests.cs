@@ -1,3 +1,4 @@
+using Base.Contracts.Message;
 using Application;
 using Contracts.Application;
 using Domain;
@@ -12,8 +13,8 @@ public class EmailCommandProcessorTests
     [Theory]
     [InlineData(EmailDispatchOutcome.Sent, MessageDisposition.Ack)]
     [InlineData(EmailDispatchOutcome.AlreadySent, MessageDisposition.Ack)]
-    [InlineData(EmailDispatchOutcome.TransientFailure, MessageDisposition.RequeueTransient)]
-    [InlineData(EmailDispatchOutcome.PermanentFailure, MessageDisposition.RejectNoRequeue)]
+    [InlineData(EmailDispatchOutcome.TransientFailure, MessageDisposition.Requeue)]
+    [InlineData(EmailDispatchOutcome.PermanentFailure, MessageDisposition.Reject)]
     public async Task DomainCommand_IsDispatchedWithoutCommandAllowlist(EmailDispatchOutcome outcome, MessageDisposition expected)
     {
         var request = Request();
@@ -35,7 +36,7 @@ public class EmailCommandProcessorTests
         else request.ToEmail = "";
         var dispatch = new Mock<IEmailDispatchService>();
         var processor = new EmailCommandProcessor(dispatch.Object, NullLogger<EmailCommandProcessor>.Instance);
-        Assert.Equal(expired ? MessageDisposition.Ack : MessageDisposition.RejectNoRequeue, await processor.ProcessAsync(request));
+        Assert.Equal(expired ? MessageDisposition.Ack : MessageDisposition.Reject, await processor.ProcessAsync(request));
         dispatch.VerifyNoOtherCalls();
     }
 

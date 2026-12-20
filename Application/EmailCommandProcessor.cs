@@ -1,3 +1,4 @@
+using Base.Contracts.Message;
 using Contracts.Application;
 using Domain;
 using Microsoft.Extensions.Logging;
@@ -21,7 +22,7 @@ public class EmailCommandProcessor : IEmailCommandProcessor
         if (!request.IsValid())
         {
             _logger.LogWarning("Rejecting invalid email command. MessageId: {MessageId}", request.MessageId);
-            return MessageDisposition.RejectNoRequeue;
+            return MessageDisposition.Reject;
         }
 
         if (request.HasExpired(DateTimeOffset.UtcNow))
@@ -34,8 +35,8 @@ public class EmailCommandProcessor : IEmailCommandProcessor
         return result.Outcome switch
         {
             EmailDispatchOutcome.Sent or EmailDispatchOutcome.AlreadySent or EmailDispatchOutcome.Expired => MessageDisposition.Ack,
-            EmailDispatchOutcome.TransientFailure => MessageDisposition.RequeueTransient,
-            _ => MessageDisposition.RejectNoRequeue
+            EmailDispatchOutcome.TransientFailure => MessageDisposition.Requeue,
+            _ => MessageDisposition.Reject
         };
     }
 }
