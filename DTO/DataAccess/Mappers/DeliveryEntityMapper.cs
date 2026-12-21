@@ -21,7 +21,9 @@ public class DeliveryEntityMapper : IMapper<Delivery, DeliveryEntity>
                 Title = entity.Title,
                 Status = entity.Status,
                 Error = entity.Error,
-                SentAt = entity.SentAt
+                SentAt = entity.SentAt,
+                SentByUserId = entity.SentByUserId,
+                SentByEmail = entity.SentByEmail
             };
     }
 
@@ -46,7 +48,9 @@ public class DeliveryEntityMapper : IMapper<Delivery, DeliveryEntity>
                 Title = entity.Title,
                 Status = entity.Status,
                 Error = entity.Error,
-                SentAt = entity.SentAt
+                SentAt = entity.SentAt,
+                SentByUserId = entity.SentByUserId,
+                SentByEmail = entity.SentByEmail
             };
     }
 
