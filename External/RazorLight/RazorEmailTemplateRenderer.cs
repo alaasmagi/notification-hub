@@ -31,6 +31,7 @@ public class RazorEmailTemplateRenderer : IEmailTemplateRenderer
         viewBag.Fmt = model.Fmt;
         viewBag.Branding = model.Branding;
         viewBag.Locale = model.Locale;
+        viewBag.T = model.Texts;
 
         var subject = await _engine.CompileRenderStringAsync(
             BuildTemplateKey(template, "subject", template.Title),
@@ -59,6 +60,6 @@ public class RazorEmailTemplateRenderer : IEmailTemplateRenderer
         var contentHash = Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(content)));
 
-        return $"email-template:{template.Id}:{template.LanguageCode}:{part}:{contentHash}";
+        return $"email-template:{template.Id}:{part}:{contentHash}";
     }
 }

@@ -15,12 +15,11 @@ public class EmailDispatchService : IEmailDispatchService
     private readonly IAppUow _uow;
     private readonly IEmailSenderRepository _emailSenderRepository;
     private readonly ITemplateRepository _templateRepository;
+    private readonly ITemplateTranslationRepository _templateTranslationRepository;
     private readonly IDeliveryRepository _deliveryRepository;
     private readonly IEmailTemplateRenderer _templateRenderer;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<EmailDispatchService> _logger;
-
-    private const string DefaultLanguageCode = "en";
 
     public EmailDispatchService(
         IClientRepository clientRepository,
@@ -28,6 +27,7 @@ public class EmailDispatchService : IEmailDispatchService
         IAppUow uow,
         IEmailSenderRepository emailSenderRepository,
         ITemplateRepository templateRepository,
+        ITemplateTranslationRepository templateTranslationRepository,
         IDeliveryRepository deliveryRepository,
         IEmailTemplateRenderer templateRenderer,
         IEmailSender emailSender,
@@ -38,6 +38,7 @@ public class EmailDispatchService : IEmailDispatchService
         _uow = uow;
         _emailSenderRepository = emailSenderRepository;
         _templateRepository = templateRepository;
+        _templateTranslationRepository = templateTranslationRepository;
         _deliveryRepository = deliveryRepository;
         _templateRenderer = templateRenderer;
         _emailSender = emailSender;
@@ -70,16 +71,11 @@ public class EmailDispatchService : IEmailDispatchService
         }
 
         var template =
-            await _templateRepository.GetActiveAsync(notificationType.Id, EChannel.Email, request.Tenant, languageCode)
-            ?? (request.Tenant == "" ? null : await _templateRepository.GetActiveAsync(notificationType.Id, EChannel.Email, "", languageCode));
-        if (template is null && languageCode != DefaultLanguageCode)
-        {
-            template = await _templateRepository.GetActiveAsync(notificationType.Id, EChannel.Email, request.Tenant, DefaultLanguageCode)
-                ?? (request.Tenant == "" ? null : await _templateRepository.GetActiveAsync(notificationType.Id, EChannel.Email, "", DefaultLanguageCode));
-        }
+            await _templateRepository.GetActiveAsync(notificationType.Id, EChannel.Email, request.Tenant)
+            ?? (request.Tenant == "" ? null : await _templateRepository.GetActiveAsync(notificationType.Id, EChannel.Email, ""));
         if (template is null)
         {
-            return Permanent(request, $"No active template for '{request.Source}', type '{request.NotificationType}', language '{languageCode}'.");
+            return Permanent(request, $"No active template for '{request.Source}', type '{request.NotificationType}'.");
         }
 
         var delivery = await _deliveryRepository.GetByMessageIdAsync(request.MessageId, EChannel.Email, cancellationToken);
@@ -112,6 +108,8 @@ public class EmailDispatchService : IEmailDispatchService
         }
         var deliveryId = delivery.Id;
 
+        var translations = await _templateTranslationRepository.GetByTemplateAsync(template.Id);
+
         RenderedEmailTemplate rendered;
         try
         {
@@ -128,7 +126,8 @@ public class EmailDispatchService : IEmailDispatchService
                         ReplyTo = branding.ReplyTo
                     },
                     Fmt = new LocaleFormatter(languageCode),
-                    Locale = languageCode
+                    Locale = languageCode,
+                    Texts = new TemplateTexts(translations, languageCode, request.Content)
                 },
                 cancellationToken);
         }
@@ -208,7 +207,7 @@ public class EmailDispatchService : IEmailDispatchService
     private static string NormalizeLanguageCode(string? languageCode)
     {
         return string.IsNullOrWhiteSpace(languageCode)
-            ? DefaultLanguageCode
+            ? TemplateTexts.DefaultLanguageCode
             : languageCode.Trim().ToLowerInvariant();
     }
 }

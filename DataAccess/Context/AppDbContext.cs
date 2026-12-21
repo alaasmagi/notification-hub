@@ -9,6 +9,7 @@ public class AppDbContext : DbContext
     public DbSet<NotificationTypeEntity> NotificationTypes { get; set; } = default!;
     public DbSet<EmailSenderEntity> EmailSenders { get; set; } = default!;
     public DbSet<TemplateEntity> Templates { get; set; } = default!;
+    public DbSet<TemplateTranslationEntity> TemplateTranslations { get; set; } = default!;
     public DbSet<DeliveryEntity> Deliveries { get; set; } = default!;
 
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
@@ -27,9 +28,13 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<EmailSenderEntity>().HasOne<ClientEntity>().WithMany()
             .HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<TemplateEntity>()
-            .HasIndex(x => new { x.NotificationTypeId, x.Channel, x.Tenant, x.LanguageCode }).IsUnique();
+            .HasIndex(x => new { x.NotificationTypeId, x.Channel, x.Tenant }).IsUnique();
         modelBuilder.Entity<TemplateEntity>().HasOne<NotificationTypeEntity>().WithMany()
             .HasForeignKey(x => x.NotificationTypeId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TemplateTranslationEntity>()
+            .HasIndex(x => new { x.TemplateId, x.LanguageCode, x.Key }).IsUnique();
+        modelBuilder.Entity<TemplateTranslationEntity>().HasOne<TemplateEntity>().WithMany()
+            .HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<DeliveryEntity>().HasIndex(x => new { x.MessageId, x.Channel }).IsUnique();
         modelBuilder.Entity<DeliveryEntity>().HasIndex(x => new { x.Source, x.NotificationType });
         modelBuilder.Entity<DeliveryEntity>().HasIndex(x => x.Status);

@@ -12,9 +12,6 @@ public class TemplateEntity : BaseEntityWithMeta
     [MaxLength(64)]
     public string Tenant { get; set; } = string.Empty;
     [Required]
-    [MaxLength(10)]
-    public string LanguageCode { get; set; } = "en";
-    [Required]
     [MaxLength(1024)]
     public string Title { get; set; } = default!;
     [Required]

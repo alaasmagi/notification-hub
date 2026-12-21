@@ -22,7 +22,7 @@ public class TemplateRepository : BaseRepository<Template, TemplateEntity, Templ
     public async Task<IReadOnlyList<Template>> GetAllForAdminAsync()
     {
         var entities = await _context.Templates.AsNoTracking()
-            .OrderBy(x => x.LanguageCode).ToListAsync();
+            .OrderBy(x => x.Tenant).ToListAsync();
         return _mapper.Map(entities)?.ToList() ?? [];
     }
 
@@ -31,11 +31,11 @@ public class TemplateRepository : BaseRepository<Template, TemplateEntity, Templ
         return _mapper.Map(await _context.Templates.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id));
     }
 
-    public async Task<Template?> GetActiveAsync(Guid notificationTypeId, EChannel channel, string tenant, string languageCode)
+    public async Task<Template?> GetActiveAsync(Guid notificationTypeId, EChannel channel, string tenant)
     {
         var entity = await _context.Templates.AsNoTracking()
             .FirstOrDefaultAsync(x => x.NotificationTypeId == notificationTypeId && x.Channel == channel &&
-                x.Tenant == tenant && x.LanguageCode == languageCode && x.IsActive);
+                x.Tenant == tenant && x.IsActive);
         return _mapper.Map(entity);
     }
 }

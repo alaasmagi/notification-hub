@@ -10,7 +10,6 @@ public class TemplateDto : BaseEntity
     public EChannel Channel { get; set; }
     [DisplayFormat(ConvertEmptyStringToNull = false)]
     public string Tenant { get; set; } = string.Empty;
-    public string LanguageCode { get; set; } = "en";
     public string Title { get; set; } = default!;
     public string Body { get; set; } = default!;
     public bool IsActive { get; set; } = true;

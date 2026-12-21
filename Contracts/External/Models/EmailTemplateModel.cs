@@ -9,4 +9,5 @@ public class EmailTemplateModel
     public EmailBranding Branding { get; init; } = default!;
     public LocaleFormatter Fmt { get; init; } = default!;
     public string Locale { get; init; } = default!;
+    public TemplateTexts Texts { get; init; } = default!;
 }

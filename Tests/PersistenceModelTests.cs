@@ -37,7 +37,8 @@ public class PersistenceModelTests
             [typeof(ClientEntity)] = ["Source"],
             [typeof(NotificationTypeEntity)] = ["ClientId", "Key"],
             [typeof(EmailSenderEntity)] = ["ClientId", "Tenant"],
-            [typeof(TemplateEntity)] = ["NotificationTypeId", "Channel", "Tenant", "LanguageCode"],
+            [typeof(TemplateEntity)] = ["NotificationTypeId", "Channel", "Tenant"],
+            [typeof(TemplateTranslationEntity)] = ["TemplateId", "LanguageCode", "Key"],
             [typeof(DeliveryEntity)] = ["MessageId", "Channel"]
         };
         foreach (var (type, properties) in keys)

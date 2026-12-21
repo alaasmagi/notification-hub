@@ -40,11 +40,19 @@ public class MapperTests
     [Fact]
     public void Template_RoundTripsThroughBothEdges()
     {
-        var original = new Template { Id = Guid.NewGuid(), NotificationTypeId = Guid.NewGuid(), Channel = EChannel.Email, Tenant = "tenant", LanguageCode = "et", Title = "Hello @Model.Name", Body = "<p>Body</p>", IsActive = false };
+        var original = new Template { Id = Guid.NewGuid(), NotificationTypeId = Guid.NewGuid(), Channel = EChannel.Email, Tenant = "tenant", Title = "Hello @Model.Name", Body = "<p>Body</p>", IsActive = false };
         var persistence = new TemplateEntityMapper();
         var web = new TemplateDtoMapper();
         Assert.Equivalent(original, persistence.Map(persistence.Map(original)), strict: true);
         Assert.Equivalent(original, web.Map(web.Map(original)), strict: true);
+    }
+
+    [Fact]
+    public void TemplateTranslation_RoundTripsThroughPersistence()
+    {
+        var original = new TemplateTranslation { Id = Guid.NewGuid(), TemplateId = Guid.NewGuid(), LanguageCode = "et", Key = "greeting", Value = "Tere, {fullName}!" };
+        var persistence = new TemplateTranslationEntityMapper();
+        Assert.Equivalent(original, persistence.Map(persistence.Map(original)), strict: true);
     }
 
     [Fact]

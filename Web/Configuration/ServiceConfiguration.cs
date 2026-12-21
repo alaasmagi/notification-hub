@@ -50,12 +50,14 @@ public static class ServiceConfiguration
         services.AddScoped<NotificationTypeEntityMapper>();
         services.AddScoped<EmailSenderEntityMapper>();
         services.AddScoped<TemplateEntityMapper>();
+        services.AddScoped<TemplateTranslationEntityMapper>();
         services.AddScoped<DeliveryEntityMapper>();
 
         services.AddScoped<IClientRepository, ClientRepository>();
         services.AddScoped<INotificationTypeRepository, NotificationTypeRepository>();
         services.AddScoped<IEmailSenderRepository, EmailSenderRepository>();
         services.AddScoped<ITemplateRepository, TemplateRepository>();
+        services.AddScoped<ITemplateTranslationRepository, TemplateTranslationRepository>();
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
         services.AddScoped<IAppUow, AppUow>();
         services.AddScoped<IBaseUow>(provider => provider.GetRequiredService<IAppUow>());
