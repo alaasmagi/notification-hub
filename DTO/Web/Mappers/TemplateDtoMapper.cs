@@ -15,7 +15,6 @@ public class TemplateDtoMapper : IMapper<TemplateDto, Template>
                 NotificationTypeId = entity.NotificationTypeId,
                 Channel = entity.Channel,
                 Tenant = entity.Tenant,
-                LanguageCode = entity.LanguageCode,
                 Title = entity.Title,
                 Body = entity.Body,
                 IsActive = entity.IsActive
@@ -37,7 +36,6 @@ public class TemplateDtoMapper : IMapper<TemplateDto, Template>
                 NotificationTypeId = entity.NotificationTypeId,
                 Channel = entity.Channel,
                 Tenant = entity.Tenant,
-                LanguageCode = entity.LanguageCode,
                 Title = entity.Title,
                 Body = entity.Body,
                 IsActive = entity.IsActive

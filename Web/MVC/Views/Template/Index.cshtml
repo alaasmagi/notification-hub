@@ -24,7 +24,6 @@
             <th>Notification type</th>
             <th>Channel</th>
             <th>Tenant</th>
-            <th>Language</th>
             <th>Title</th>
             <th>Status</th>
             <th class="actions-col">Actions</th>
@@ -38,7 +37,6 @@
                 <td class="mono">@template.NotificationTypeKey</td>
                 <td>@template.Template.Channel</td>
                 <td>@template.Template.Tenant</td>
-                <td><code class="code-chip">@template.Template.LanguageCode</code></td>
                 <td>@template.Template.Title</td>
                 <td><partial name="_ActiveBadge" model="template.Template.IsActive"/></td>
                 <td class="actions-col">

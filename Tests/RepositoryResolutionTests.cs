@@ -42,15 +42,28 @@ public class RepositoryResolutionTests
     {
         using var context = Context();
         var id = Guid.NewGuid();
-        var expected = new TemplateEntity { Id = Guid.NewGuid(), NotificationTypeId = id, Channel = EChannel.Email, Tenant = "tenant", LanguageCode = "et" };
+        var expected = new TemplateEntity { Id = Guid.NewGuid(), NotificationTypeId = id, Channel = EChannel.Email, Tenant = "tenant" };
         context.Templates = TestSet.Create(
-            new TemplateEntity { NotificationTypeId = id, Tenant = "tenant", LanguageCode = "et", IsActive = false },
-            new TemplateEntity { NotificationTypeId = id, Tenant = "tenant", LanguageCode = "en" },
-            new TemplateEntity { NotificationTypeId = id, Tenant = "", LanguageCode = "et" },
-            new TemplateEntity { NotificationTypeId = id, Tenant = "tenant", LanguageCode = "et", Channel = (EChannel)1 },
-            new TemplateEntity { NotificationTypeId = Guid.NewGuid(), Tenant = "tenant", LanguageCode = "et" }, expected);
-        var template = await new TemplateRepository(context, new TemplateEntityMapper()).GetActiveAsync(id, EChannel.Email, "tenant", "et");
+            new TemplateEntity { NotificationTypeId = id, Tenant = "tenant", IsActive = false },
+            new TemplateEntity { NotificationTypeId = id, Tenant = "" },
+            new TemplateEntity { NotificationTypeId = id, Tenant = "tenant", Channel = (EChannel)1 },
+            new TemplateEntity { NotificationTypeId = Guid.NewGuid(), Tenant = "tenant" }, expected);
+        var template = await new TemplateRepository(context, new TemplateEntityMapper()).GetActiveAsync(id, EChannel.Email, "tenant");
         Assert.Equal(expected.Id, template!.Id);
+    }
+
+    [Fact]
+    public async Task Translations_AreScopedToTemplate()
+    {
+        using var context = Context();
+        var id = Guid.NewGuid();
+        context.TemplateTranslations = TestSet.Create(
+            new TemplateTranslationEntity { TemplateId = id, LanguageCode = "et", Key = "greeting", Value = "Tere" },
+            new TemplateTranslationEntity { TemplateId = Guid.NewGuid(), LanguageCode = "en", Key = "greeting", Value = "Other" },
+            new TemplateTranslationEntity { TemplateId = id, LanguageCode = "en", Key = "greeting", Value = "Hi" });
+        var translations = await new TemplateTranslationRepository(context, new TemplateTranslationEntityMapper()).GetByTemplateAsync(id);
+        Assert.Equal(["en", "et"], translations.Select(x => x.LanguageCode));
+        Assert.All(translations, x => Assert.Equal(id, x.TemplateId));
     }
 
     [Fact]
