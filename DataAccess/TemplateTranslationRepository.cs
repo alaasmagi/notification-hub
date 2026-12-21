@@ -1,4 +1,6 @@
+using Base.Contracts.DTO;
 using Base.DataAccess.EF;
+using Base.DTO;
 using Contracts.DataAccess;
 using DataAccess.Context;
 using Domain;
@@ -27,5 +29,37 @@ public class TemplateTranslationRepository
             .OrderBy(x => x.Key).ThenBy(x => x.LanguageCode)
             .ToListAsync();
         return _mapper.Map(entities)?.ToList() ?? [];
+    }
+
+    public async Task<IMethodResponse<int>> SyncForTemplateAsync(Guid templateId, IReadOnlyList<TemplateTranslation> translations)
+    {
+        var (created, updated, removed) = TemplateTranslation.Diff(await GetByTemplateAsync(templateId), translations);
+        foreach (var translation in created)
+        {
+            translation.TemplateId = templateId;
+            var response = await CreateAsync(translation, Guid.Empty);
+            if (!response.Successful)
+            {
+                return MethodResponse<int>.Failure(response.Error!);
+            }
+        }
+        foreach (var translation in updated)
+        {
+            var response = await UpdateAsync(translation.Id, translation, null, Guid.Empty);
+            if (!response.Successful)
+            {
+                return MethodResponse<int>.Failure(response.Error!);
+            }
+        }
+        foreach (var translation in removed)
+        {
+            var response = await RemoveAsync(translation.Id, null, Guid.Empty);
+            if (!response.Successful)
+            {
+                return MethodResponse<int>.Failure(response.Error!);
+            }
+        }
+
+        return MethodResponse<int>.Success(created.Count + updated.Count + removed.Count);
     }
 }

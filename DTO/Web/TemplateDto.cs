@@ -13,4 +13,5 @@ public class TemplateDto : BaseEntity
     public string Title { get; set; } = default!;
     public string Body { get; set; } = default!;
     public bool IsActive { get; set; } = true;
+    public List<TemplateTranslationDto> Translations { get; set; } = [];
 }

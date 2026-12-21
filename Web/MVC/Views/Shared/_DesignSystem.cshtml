@@ -436,6 +436,15 @@ textarea.input { min-height: 0; resize: vertical; }
 .form-row--template { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 @@media (max-width: 719px) { .form-row--sender, .form-row--template { grid-template-columns: 1fr; } }
 .wide { width: 100%; max-width: 960px; }
+.translations { display: flex; flex-direction: column; gap: var(--space-3); }
+.translations__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.translations__add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.translations__add[hidden] { display: none; }
+.translation-grid .data-table td { padding: var(--space-2) var(--space-4); }
+.translation-grid__key { width: 220px; }
+.translation-grid__cell { display: flex; align-items: center; gap: var(--space-2); }
+.translation-grid__cell .input { min-width: 180px; }
+.translation-grid__cell .badge[hidden] { display: none; }
 
 /* Checkbox */
 .check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; font-size: 16px; line-height: 24px; }
