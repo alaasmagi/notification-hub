@@ -1,0 +1,208 @@
+@model TemplateDto
+@{
+    const string defaultLanguage = "en";
+    var languages = Model.Translations.Select(x => x.LanguageCode).Distinct().ToList();
+    var keys = Model.Translations.Select(x => x.Key).Distinct().ToList();
+    var values = Model.Translations.ToDictionary(x => (x.Key, x.LanguageCode), x => x.Value ?? string.Empty);
+    var missingDefault = ViewData["MissingDefaultKeys"] as IReadOnlyList<string> ?? [];
+    var missingByLanguage = languages.Where(x => x != defaultLanguage)
+        .Select(language => (Language: language, Count: keys.Count(key => string.IsNullOrWhiteSpace(values.GetValueOrDefault((key, language))))))
+        .Where(x => x.Count > 0)
+        .ToList();
+    var index = 0;
+}
+
+<section class="translations" data-translations>
+    <div class="translations__header">
+        <p class="kicker" data-translations-summary data-keys="@keys.Count" data-languages="@languages.Count">
+            Translations · @keys.Count @(keys.Count == 1 ? "key" : "keys") · @languages.Count @(languages.Count == 1 ? "language" : "languages")
+        </p>
+        <button type="button" class="btn btn--secondary" data-add-language-open>
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+            Add language
+        </button>
+    </div>
+
+    <div class="translations__add" data-add-language hidden>
+        <div class="field">
+            <label class="field__label" for="NewLanguageCode">Language code</label>
+            <input class="input mono" id="NewLanguageCode" placeholder="e.g. fi or pt-br" autocomplete="off" data-add-language-input/>
+            <span class="field-validation-error" data-add-language-error hidden></span>
+        </div>
+        <button type="button" class="btn btn--secondary" data-add-language-confirm>Add column</button>
+        <button type="button" class="btn btn--ghost" data-add-language-cancel>Cancel</button>
+    </div>
+
+    @if (missingDefault.Count > 0)
+    {
+        <div class="alert alert--danger" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"></use></svg>
+            <div class="alert__body">
+                @defaultLanguage is missing @missingDefault.Count @(missingDefault.Count == 1 ? "value" : "values"): @string.Join(", ", missingDefault).
+                Every key needs an @defaultLanguage value because it is the fallback for all languages. Fill @(missingDefault.Count == 1 ? "it" : "them") in and save again.
+            </div>
+        </div>
+    }
+
+    @foreach (var (language, count) in missingByLanguage)
+    {
+        <div class="alert alert--warning" role="status">
+            <svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"></use></svg>
+            <div class="alert__body">
+                @if (count == 1)
+                {
+                    @($"{language} is missing 1 value. Until it is filled, that key falls back to {defaultLanguage}.")
+                }
+                else
+                {
+                    @($"{language} is missing {count} values. Until they are filled, those keys fall back to {defaultLanguage}.")
+                }
+            </div>
+        </div>
+    }
+
+    <div class="card table-card translation-grid">
+        <table class="data-table" data-translation-grid>
+            <thead>
+            <tr>
+                <th class="translation-grid__key">Key</th>
+                @foreach (var language in languages)
+                {
+                    <th data-language="@language">@(language == defaultLanguage ? $"{language} · default" : language)</th>
+                }
+            </tr>
+            </thead>
+            <tbody>
+            @if (keys.Count == 0)
+            {
+                <tr>
+                    <td class="field__help" colspan="@(languages.Count + 1)">
+                        No keys yet. Use @@ViewBag.T["key"] in the subject or body and save; each key then gets a row here.
+                    </td>
+                </tr>
+            }
+            @foreach (var key in keys)
+            {
+                <tr data-key="@key">
+                    <td class="mono translation-grid__key">@key</td>
+                    @foreach (var language in languages)
+                    {
+                        var value = values.GetValueOrDefault((key, language), string.Empty);
+                        var name = $"Translations[{index}]";
+                        <td>
+                            <input type="hidden" name="Translations.Index" value="@index"/>
+                            <input type="hidden" name="@(name).Key" value="@key"/>
+                            <input type="hidden" name="@(name).LanguageCode" value="@language"/>
+                            <div class="translation-grid__cell">
+                                <input class="input" name="@(name).Value" value="@value" aria-label="@key, @language" data-translation-value/>
+                                <span class="badge @(language == defaultLanguage ? "badge--danger" : "badge--warning")" data-missing-badge hidden="@(!string.IsNullOrWhiteSpace(value))">Missing</span>
+                            </div>
+                        </td>
+                        index++;
+                    }
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+    (() => {
+        const section = document.querySelector("[data-translations]");
+        if (!section) {
+            return;
+        }
+
+        const grid = section.querySelector("[data-translation-grid]");
+        const panel = section.querySelector("[data-add-language]");
+        const input = section.querySelector("[data-add-language-input]");
+        const error = section.querySelector("[data-add-language-error]");
+        const summary = section.querySelector("[data-translations-summary]");
+        let nextIndex = grid.querySelectorAll("[data-translation-value]").length;
+
+        const languages = () => [...grid.querySelectorAll("thead th[data-language]")].map(x => x.dataset.language);
+
+        const toggleBadge = field => {
+            const badge = field.parentElement.querySelector("[data-missing-badge]");
+            badge.hidden = field.value.trim() !== "";
+        };
+
+        const hidden = (name, value) => Object.assign(document.createElement("input"), { type: "hidden", name, value });
+
+        const showError = message => {
+            error.textContent = message;
+            error.hidden = message === "";
+        };
+
+        const addLanguage = () => {
+            const language = input.value.trim().toLowerCase();
+            if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(language)) {
+                showError("Use a language code like fi or pt-br.");
+                return;
+            }
+            if (languages().includes(language)) {
+                showError(`${language} already has a column.`);
+                return;
+            }
+
+            const header = document.createElement("th");
+            header.textContent = language;
+            header.dataset.language = language;
+            grid.querySelector("thead tr").append(header);
+
+            grid.querySelectorAll("tbody tr").forEach(row => {
+                if (!row.dataset.key) {
+                    row.firstElementChild.colSpan += 1;
+                    return;
+                }
+
+                const index = `n${nextIndex++}`;
+                const name = `Translations[${index}]`;
+                const cell = document.createElement("td");
+                const wrapper = document.createElement("div");
+                wrapper.className = "translation-grid__cell";
+                const field = Object.assign(document.createElement("input"), { className: "input", name: `${name}.Value` });
+                field.dataset.translationValue = "";
+                field.setAttribute("aria-label", `${row.dataset.key}, ${language}`);
+                const badge = Object.assign(document.createElement("span"), { className: "badge badge--warning", textContent: "Missing" });
+                badge.dataset.missingBadge = "";
+                wrapper.append(field, badge);
+                cell.append(hidden("Translations.Index", index), hidden(`${name}.Key`, row.dataset.key), hidden(`${name}.LanguageCode`, language), wrapper);
+                row.append(cell);
+            });
+
+            const keys = Number(summary.dataset.keys);
+            const count = Number(summary.dataset.languages) + 1;
+            summary.dataset.languages = count;
+            summary.textContent = `Translations · ${keys} ${keys === 1 ? "key" : "keys"} · ${count} languages`;
+
+            input.value = "";
+            showError("");
+            panel.hidden = true;
+            grid.querySelector(`tbody tr[data-key] td:last-child [data-translation-value]`)?.focus();
+        };
+
+        section.querySelector("[data-add-language-open]").addEventListener("click", () => {
+            panel.hidden = false;
+            input.focus();
+        });
+        section.querySelector("[data-add-language-cancel]").addEventListener("click", () => {
+            input.value = "";
+            showError("");
+            panel.hidden = true;
+        });
+        section.querySelector("[data-add-language-confirm]").addEventListener("click", addLanguage);
+        input.addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                addLanguage();
+            }
+        });
+        grid.addEventListener("input", event => {
+            if (event.target.matches("[data-translation-value]")) {
+                toggleBadge(event.target);
+            }
+        });
+    })();
+</script>
