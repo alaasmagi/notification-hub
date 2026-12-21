@@ -63,6 +63,7 @@ public static class ServiceConfiguration
         services.AddScoped<IBaseUow>(provider => provider.GetRequiredService<IAppUow>());
 
         services.AddScoped<IEmailDispatchService, EmailDispatchService>();
+        services.AddScoped<IManualEmailService, ManualEmailService>();
         services.AddSingleton<IEmailTemplateRenderer, RazorEmailTemplateRenderer>();
 
         return services;

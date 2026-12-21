@@ -23,6 +23,10 @@
         <div class="details__row"><dt>Title</dt><dd>@Model.Title</dd></div>
         <div class="details__row"><dt>Status</dt><dd><partial name="_DeliveryStatus" model="Model.Status"/></dd></div>
         <div class="details__row"><dt>Sent at</dt><dd class="mono">@Model.SentAt?.ToString("u")</dd></div>
+        @if (!string.IsNullOrEmpty(Model.SentByEmail) || !string.IsNullOrEmpty(Model.SentByUserId))
+        {
+            <div class="details__row"><dt>Sent by</dt><dd>@Model.SentByEmail <span class="mono">@Model.SentByUserId</span></dd></div>
+        }
     </dl>
     <div><a class="btn btn--secondary" asp-action="Index">Back to deliveries</a></div>
 </div>

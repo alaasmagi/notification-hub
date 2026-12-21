@@ -14,4 +14,6 @@ public class Delivery : BaseEntity
     public EDeliveryStatus Status { get; set; }
     public string? Error { get; set; }
     public DateTime? SentAt { get; set; }
+    public string? SentByUserId { get; set; }
+    public string? SentByEmail { get; set; }
 }

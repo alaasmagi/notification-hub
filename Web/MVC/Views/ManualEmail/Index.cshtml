@@ -1,0 +1,436 @@
+@using System.Globalization
+@using Domain
+@model ManualEmailPage
+@{
+    ViewData["Title"] = "Send email";
+    var form = Model.Form;
+    var options = Model.Options;
+    var result = Model.Result;
+
+    string? Error(string field) =>
+        ViewData.ModelState.TryGetValue($"Form.{field}", out var entry) && entry.Errors.Count > 0
+            ? entry.Errors[0].ErrorMessage
+            : null;
+
+    string LanguageName(string code)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(code).EnglishName;
+        }
+        catch (CultureNotFoundException)
+        {
+            return code;
+        }
+    }
+
+    var languageNames = options.Templates.SelectMany(x => x.Languages)
+        .Append("en")
+        .Append(form.LanguageCode ?? "en")
+        .Where(x => !string.IsNullOrWhiteSpace(x))
+        .Distinct()
+        .ToDictionary(x => x, LanguageName);
+}
+
+<header class="page-header">
+    <div class="page-header__title">
+        <p class="kicker">Manual delivery</p>
+        <h1>Send email</h1>
+    </div>
+</header>
+
+@if (result?.Outcome == EmailDispatchOutcome.Sent)
+{
+    <div class="alert alert--success" role="status">
+        <svg class="icon" aria-hidden="true"><use href="#i-circle-check"></use></svg>
+        <div class="alert__body">
+            <p class="alert__title">Email sent</p>
+            <p>
+                Delivered to @result.Recipient via Brevo ·
+                <a asp-controller="Delivery" asp-action="Details" asp-route-id="@result.DeliveryId">Delivery @result.DeliveryId?.ToString()[..8]</a>
+                @if (!string.IsNullOrEmpty(result.SentByEmail))
+                {
+                    <text>· Sent by @result.SentByEmail</text>
+                }
+            </p>
+        </div>
+    </div>
+}
+else if (result?.Outcome == EmailDispatchOutcome.AlreadySent)
+{
+    <div class="alert alert--info" role="status">
+        <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+        <div class="alert__body">
+            <p class="alert__title">Already sent</p>
+            <p>
+                This email was already sent, so it was not sent again.
+                @if (result.DeliveryId is not null)
+                {
+                    <a asp-controller="Delivery" asp-action="Details" asp-route-id="@result.DeliveryId">Open delivery @result.DeliveryId?.ToString()[..8]</a>
+                }
+            </p>
+        </div>
+    </div>
+}
+else if (result is not null)
+{
+    <div class="alert alert--danger" role="alert">
+        <svg class="icon" aria-hidden="true"><use href="#i-circle-x"></use></svg>
+        <div class="alert__body">
+            <p class="alert__title">Email not sent</p>
+            <p>
+                @(result.Outcome == EmailDispatchOutcome.TransientFailure
+                    ? "The email provider is not reachable right now. Try sending again in a moment."
+                    : "The email provider rejected this email.")
+                @if (!string.IsNullOrEmpty(result.Error))
+                {
+                    <text>(@result.Error)</text>
+                }
+                @if (result.DeliveryId is not null)
+                {
+                    <a asp-controller="Delivery" asp-action="Details" asp-route-id="@result.DeliveryId">Delivery @result.DeliveryId?.ToString()[..8]</a>
+                }
+            </p>
+        </div>
+    </div>
+}
+
+@if (options.Clients.Count == 0)
+{
+    <div class="alert alert--info" role="status">
+        <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+        <div class="alert__body">
+            There are no active clients yet. <a asp-controller="Client" asp-action="Index">Add a client</a> and a sender before sending an email.
+        </div>
+    </div>
+}
+else
+{
+    <div class="send-layout">
+        <form class="card form" id="manualEmailForm" asp-action="Send" method="post" novalidate>
+            <input type="hidden" asp-for="Form.MessageId"/>
+
+            <div class="form-row form-row--sender-pair">
+                <div class="field">
+                    <label class="field__label" for="Form_ClientId">Client</label>
+                    <div class="field__control">
+                        <select class="input" id="Form_ClientId" name="Form.ClientId" data-client>
+                            @foreach (var client in options.Clients)
+                            {
+                                <option value="@client.Id" selected="@(client.Id == form.ClientId)">@client.Source — @client.DisplayName</option>
+                            }
+                        </select>
+                        <svg class="icon icon--end" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                    </div>
+                    <span class="field-validation-error" data-error-for="ClientId" hidden="@(Error("ClientId") is null)">@Error("ClientId")</span>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="Form_SenderId">Sender</label>
+                    <div class="field__control">
+                        <select class="input" id="Form_SenderId" name="Form.SenderId" data-sender data-selected="@form.SenderId"></select>
+                        <svg class="icon icon--end" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                    </div>
+                    <span class="field__help" data-sender-empty hidden>This client has no active senders. <a asp-controller="EmailSender" asp-action="Index">Add a sender</a> first.</span>
+                    <span class="field-validation-error" data-error-for="SenderId" hidden="@(Error("SenderId") is null)">@Error("SenderId")</span>
+                </div>
+            </div>
+
+            <div class="form-row form-row--recipient">
+                <div class="field">
+                    <label class="field__label" for="Form_ReplyTo">Reply-To</label>
+                    <div class="field__control">
+                        <select class="input" id="Form_ReplyTo" name="Form.ReplyTo" data-reply-to data-selected="@form.ReplyTo"></select>
+                        <svg class="icon icon--end" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                    </div>
+                    <span class="field-validation-error" data-error-for="ReplyTo" hidden="@(Error("ReplyTo") is null)">@Error("ReplyTo")</span>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="Form_Recipient">Recipient</label>
+                    <input class="input" id="Form_Recipient" name="Form.Recipient" type="email" autocomplete="off" value="@form.Recipient" placeholder="name@example.com"/>
+                    <span class="field-validation-error" data-error-for="Recipient" hidden="@(Error("Recipient") is null)">@Error("Recipient")</span>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="Form_LanguageCode">Language</label>
+                    <div class="field__control">
+                        <select class="input" id="Form_LanguageCode" name="Form.LanguageCode" data-language data-selected="@form.LanguageCode"></select>
+                        <svg class="icon icon--end" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                    </div>
+                    <span class="field-validation-error" data-error-for="LanguageCode" hidden="@(Error("LanguageCode") is null)">@Error("LanguageCode")</span>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <p class="kicker">Subject</p>
+                <div class="segmented" role="radiogroup" aria-label="Subject source">
+                    <label class="segmented__option"><input type="radio" name="Form.SubjectFromTemplate" value="true" checked="@form.SubjectFromTemplate" data-mode="subject"/><span>From template</span></label>
+                    <label class="segmented__option"><input type="radio" name="Form.SubjectFromTemplate" value="false" checked="@(!form.SubjectFromTemplate)" data-mode="subject"/><span>Write manually</span></label>
+                </div>
+                <div class="field" data-subject-template>
+                    <label class="field__label" for="Form_SubjectTemplateId">Template</label>
+                    <div class="field__control">
+                        <select class="input" id="Form_SubjectTemplateId" name="Form.SubjectTemplateId" data-template="subject" data-selected="@form.SubjectTemplateId"></select>
+                        <svg class="icon icon--end" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                    </div>
+                    <span class="field__help" data-template-empty hidden>This client has no manual templates. Add a notification type whose key starts with <code class="code-chip">@NotificationType.ManualKeyPrefix</code> and a template for it, or write the subject manually.</span>
+                    <span class="field-validation-error" data-error-for="SubjectTemplateId" hidden="@(Error("SubjectTemplateId") is null)">@Error("SubjectTemplateId")</span>
+                </div>
+                <div class="field" data-subject-manual>
+                    <label class="field__label" for="Form_Subject">Subject · plain text</label>
+                    <input class="input" id="Form_Subject" name="Form.Subject" autocomplete="off" value="@form.Subject"/>
+                    <span class="field-validation-error" data-error-for="Subject" hidden="@(Error("Subject") is null)">@Error("Subject")</span>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <p class="kicker">Body</p>
+                <div class="segmented" role="radiogroup" aria-label="Body source">
+                    <label class="segmented__option"><input type="radio" name="Form.BodyFromTemplate" value="true" checked="@form.BodyFromTemplate" data-mode="body"/><span>From template</span></label>
+                    <label class="segmented__option"><input type="radio" name="Form.BodyFromTemplate" value="false" checked="@(!form.BodyFromTemplate)" data-mode="body"/><span>Write manually</span></label>
+                </div>
+                <div class="field" data-body-template>
+                    <label class="field__label" for="Form_BodyTemplateId">Body template</label>
+                    <div class="field__control">
+                        <select class="input" id="Form_BodyTemplateId" name="Form.BodyTemplateId" data-template="body" data-selected="@form.BodyTemplateId"></select>
+                        <svg class="icon icon--end" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                    </div>
+                    <span class="field__help" data-template-empty hidden>This client has no manual templates. Add a notification type whose key starts with <code class="code-chip">@NotificationType.ManualKeyPrefix</code> and a template for it, or write the message manually.</span>
+                    <span class="field-validation-error" data-error-for="BodyTemplateId" hidden="@(Error("BodyTemplateId") is null)">@Error("BodyTemplateId")</span>
+                </div>
+                <div class="field" data-body-manual>
+                    <label class="field__label" for="Form_Body">Message · plain text</label>
+                    <textarea class="input mono" id="Form_Body" name="Form.Body" rows="11" spellcheck="true">@form.Body</textarea>
+                    <span class="field-validation-error" data-error-for="Body" hidden="@(Error("Body") is null)">@Error("Body")</span>
+                </div>
+                <div class="alert alert--info" data-body-manual>
+                    <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+                    <div class="alert__body">A manually written body is sent as plain text, without the HTML layout or branding.</div>
+                </div>
+            </div>
+
+            <span class="field-validation-error" data-error-for="MessageId" hidden="@(Error("MessageId") is null)">@Error("MessageId")</span>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn--primary" data-open-confirm>Send email</button>
+                <a class="btn btn--ghost" asp-controller="Home" asp-action="Index">Cancel</a>
+            </div>
+        </form>
+
+        <aside class="card form preview" aria-live="polite" data-preview>
+            <p class="kicker">Preview</p>
+            <p class="field__help" data-preview-empty>Choose a sender, a recipient and a subject and body to see the email here.</p>
+            <div class="preview__content" data-preview-content hidden>
+                <dl class="info-rows">
+                    <div class="info-row"><dt>From</dt><dd data-preview-from></dd></div>
+                    <div class="info-row"><dt>Reply-To</dt><dd data-preview-reply-to></dd></div>
+                    <div class="info-row"><dt>To</dt><dd data-preview-to></dd></div>
+                    <div class="info-row"><dt>Subject</dt><dd data-preview-subject></dd></div>
+                </dl>
+                <div class="badge-row">
+                    <span class="badge badge--neutral" data-preview-format></span>
+                    <span class="badge badge--accent" data-preview-language></span>
+                </div>
+                <div class="field" data-preview-text>
+                    <label class="field__label" for="previewBody">Body</label>
+                    <textarea class="input mono" id="previewBody" rows="11" readonly></textarea>
+                </div>
+                <div class="preview__html" data-preview-html hidden>
+                    <p class="kicker">Rendered body</p>
+                    <iframe class="preview-frame" title="Rendered email body" sandbox=""></iframe>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <dialog class="dialog dialog--wide" id="sendDialog" aria-labelledby="sendDialogTitle">
+        <div class="dialog__panel">
+            <div class="dialog__header">
+                <h2 class="dialog__title" id="sendDialogTitle">Send this email?</h2>
+                <button type="button" class="icon-btn" aria-label="Close" data-close-confirm><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+            </div>
+            <p class="dialog__body" data-confirm-lede></p>
+            <dl class="info-rows">
+                <div class="info-row"><dt>From</dt><dd data-confirm-from></dd></div>
+                <div class="info-row"><dt>Reply-To</dt><dd data-confirm-reply-to></dd></div>
+                <div class="info-row"><dt>To</dt><dd data-confirm-to></dd></div>
+                <div class="info-row"><dt>Subject</dt><dd data-confirm-subject></dd></div>
+            </dl>
+            <div class="badge-row">
+                <span class="badge badge--neutral" data-confirm-format></span>
+                <span class="badge badge--accent" data-confirm-language></span>
+                <span class="badge badge--neutral" data-confirm-type></span>
+            </div>
+            <div class="field" data-confirm-text>
+                <label class="field__label" for="confirmBodyText">Message as the recipient sees it</label>
+                <textarea class="input mono" id="confirmBodyText" rows="9" readonly></textarea>
+            </div>
+            <div class="preview__html" data-confirm-html hidden>
+                <p class="kicker">Rendered HTML · scroll for more</p>
+                <iframe class="preview-frame" title="Rendered email body" sandbox=""></iframe>
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--ghost" data-close-confirm>Back to edit</button>
+                <button type="submit" class="btn btn--primary" form="manualEmailForm" data-confirm-send>
+                    <svg class="icon" aria-hidden="true"><use href="#i-send"></use></svg>
+                    Send email
+                </button>
+            </div>
+        </div>
+    </dialog>
+
+    <script type="application/json" id="manualEmailOptions">@Json.Serialize(new { options, languageNames })</script>
+    <script>
+        (() => {
+            const { options, languageNames } = JSON.parse(document.getElementById("manualEmailOptions").textContent);
+            const form = document.getElementById("manualEmailForm");
+            const $ = selector => form.querySelector(selector);
+            const client = $("[data-client]");
+            const sender = $("[data-sender]");
+            const replyTo = $("[data-reply-to]");
+            const language = $("[data-language]");
+            const templates = { subject: $("[data-template='subject']"), body: $("[data-template='body']") };
+            const preview = document.querySelector("[data-preview]");
+            const dialog = document.getElementById("sendDialog");
+            const previewUrl = "@Url.Action("Preview")";
+            let previewTimer;
+            let latest;
+
+            const fill = (select, items, selected, empty) => {
+                select.replaceChildren(...(items.length ? items : [{ value: "", label: empty }])
+                    .map(item => new Option(item.label, item.value, false, item.value === selected)));
+                select.disabled = items.length === 0;
+            };
+            const mode = name => form.querySelector(`[data-mode='${name}']:checked`).value === "true";
+            const clientTemplates = () => options.templates.filter(x => x.clientId === client.value);
+
+            const syncSenders = () => {
+                const senders = options.senders.filter(x => x.clientId === client.value);
+                fill(sender, senders.map(x => ({ value: x.id, label: `${x.displayName} <${x.fromAddress}>${x.tenant ? ` · ${x.tenant}` : ""}` })),
+                    sender.dataset.selected, "No active senders");
+                $("[data-sender-empty]").hidden = senders.length > 0;
+                sender.dataset.selected = "";
+                syncReplyTo();
+            };
+
+            const syncReplyTo = () => {
+                const senders = options.senders.filter(x => x.clientId === client.value);
+                const values = [...new Set(senders.map(x => x.replyTo).filter(Boolean))];
+                const current = senders.find(x => x.id === sender.value);
+                const selected = replyTo.dataset.selected || current?.replyTo || values[0] || "";
+                replyTo.replaceChildren(...values.map(x => new Option(x, x, false, x === selected)),
+                    new Option("No Reply-To (replies go to the sender)", "", false, selected === ""));
+                replyTo.dataset.selected = "";
+            };
+
+            const syncTemplates = () => {
+                const items = clientTemplates().map(x => ({ value: x.templateId, label: `${x.notificationTypeKey}${x.tenant ? ` · ${x.tenant}` : ""}` }));
+                ["subject", "body"].forEach(name => {
+                    const select = templates[name];
+                    fill(select, items, select.dataset.selected, "No manual templates");
+                    select.dataset.selected = "";
+                    select.closest(".field").querySelector("[data-template-empty]").hidden = items.length > 0;
+                });
+                if (items.length === 0) {
+                    form.querySelectorAll("[data-mode][value='false']").forEach(x => x.checked = true);
+                }
+                syncModes();
+            };
+
+            const syncLanguages = () => {
+                const chosen = ["subject", "body"].filter(mode).map(name => templates[name].value).filter(Boolean);
+                const source = chosen.length ? clientTemplates().filter(x => chosen.includes(x.templateId)) : clientTemplates();
+                const codes = [...new Set(["en", ...source.flatMap(x => x.languages)])].sort((a, b) => a === "en" ? -1 : b === "en" ? 1 : a.localeCompare(b));
+                const selected = language.dataset.selected || (codes.includes(language.value) ? language.value : "en");
+                fill(language, codes.map(x => ({ value: x, label: `${x} — ${languageNames[x] || x}` })), selected, "en — English");
+                language.dataset.selected = "";
+            };
+
+            const syncModes = () => {
+                ["subject", "body"].forEach(name => {
+                    const fromTemplate = mode(name);
+                    form.querySelectorAll(`[data-${name}-template]`).forEach(x => x.hidden = !fromTemplate);
+                    form.querySelectorAll(`[data-${name}-manual]`).forEach(x => x.hidden = fromTemplate);
+                });
+                syncLanguages();
+            };
+
+            const showErrors = errors => {
+                form.querySelectorAll("[data-error-for]").forEach(span => {
+                    const message = errors[span.dataset.errorFor];
+                    span.textContent = message || "";
+                    span.hidden = !message;
+                    span.closest(".field")?.querySelector(".input")?.classList.toggle("input-validation-error", Boolean(message));
+                });
+            };
+
+            const render = (scope, data) => {
+                const set = (name, value) => scope.querySelector(`[data-${name}]`).textContent = value;
+                const prefix = scope === dialog ? "confirm" : "preview";
+                set(`${prefix}-from`, `${data.fromDisplayName} <${data.fromAddress}>`);
+                set(`${prefix}-reply-to`, data.replyTo || "Replies go to the sender");
+                set(`${prefix}-to`, data.recipient);
+                set(`${prefix}-subject`, data.subject);
+                set(`${prefix}-format`, data.bodyIsHtml ? "text/html" : "text/plain");
+                set(`${prefix}-language`, data.languageCode);
+                scope.querySelector(`[data-${prefix}-text]`).hidden = data.bodyIsHtml;
+                scope.querySelector(`[data-${prefix}-html]`).hidden = !data.bodyIsHtml;
+                scope.querySelector(`[data-${prefix}-text] textarea`).value = data.bodyIsHtml ? "" : data.body;
+                scope.querySelector(`[data-${prefix}-html] iframe`).srcdoc = data.bodyIsHtml ? data.body : "";
+            };
+
+            const requestPreview = async () => {
+                const response = await fetch(previewUrl, { method: "POST", body: new FormData(form) });
+                return response.ok ? response.json() : { errors: { MessageId: "The preview could not be loaded. Reload the page and try again." } };
+            };
+
+            const refreshPreview = async () => {
+                const data = await requestPreview();
+                latest = data.preview;
+                preview.querySelector("[data-preview-empty]").hidden = Boolean(latest);
+                preview.querySelector("[data-preview-content]").hidden = !latest;
+                if (latest) {
+                    render(preview, latest);
+                }
+            };
+
+            const schedulePreview = () => {
+                clearTimeout(previewTimer);
+                previewTimer = setTimeout(refreshPreview, 400);
+            };
+
+            client.addEventListener("change", () => { syncSenders(); syncTemplates(); });
+            sender.addEventListener("change", () => {
+                const current = options.senders.find(x => x.id === sender.value);
+                if (current?.replyTo) replyTo.value = current.replyTo;
+            });
+            form.querySelectorAll("[data-mode]").forEach(x => x.addEventListener("change", syncModes));
+            Object.values(templates).forEach(x => x.addEventListener("change", syncLanguages));
+            form.addEventListener("input", schedulePreview);
+            form.addEventListener("change", schedulePreview);
+
+            form.querySelector("[data-open-confirm]").addEventListener("click", async () => {
+                const data = await requestPreview();
+                showErrors(data.errors || {});
+                if (!data.preview) {
+                    form.querySelector("[data-error-for]:not([hidden])")?.closest(".field")?.querySelector(".input")?.focus();
+                    return;
+                }
+                render(dialog, data.preview);
+                dialog.querySelector("[data-confirm-type]").textContent = data.preview.notificationType;
+                dialog.querySelector("[data-confirm-lede]").textContent = data.preview.bodyIsHtml
+                    ? "This is the template rendered with the selected sender, language and branding. It is sent right away and cannot be recalled."
+                    : "Check the email before it goes out. It is sent right away and cannot be recalled.";
+                dialog.showModal();
+            });
+            dialog.querySelectorAll("[data-close-confirm]").forEach(x => x.addEventListener("click", () => dialog.close()));
+            form.addEventListener("submit", () => {
+                const button = dialog.querySelector("[data-confirm-send]");
+                button.disabled = true;
+                button.setAttribute("aria-busy", "true");
+            });
+
+            syncSenders();
+            syncTemplates();
+            refreshPreview();
+        })();
+    </script>
+}

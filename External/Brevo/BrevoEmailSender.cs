@@ -134,7 +134,8 @@ public class BrevoEmailSender : IEmailSender
                     Email = message.ReplyTo
                 },
             Subject = message.Subject,
-            HtmlContent = message.HtmlBody
+            HtmlContent = message.HtmlBody,
+            TextContent = message.TextBody
         };
     }
 
@@ -154,7 +155,12 @@ public class BrevoEmailSender : IEmailSender
         public string Subject { get; set; } = default!;
 
         [JsonPropertyName("htmlContent")]
-        public string HtmlContent { get; set; } = default!;
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? HtmlContent { get; set; }
+
+        [JsonPropertyName("textContent")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? TextContent { get; set; }
     }
 
     private class BrevoAddress

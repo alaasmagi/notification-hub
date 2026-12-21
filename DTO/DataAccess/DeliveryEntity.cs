@@ -27,4 +27,8 @@ public class DeliveryEntity : BaseEntityWithMeta
     public EDeliveryStatus Status { get; set; }
     public string? Error { get; set; }
     public DateTime? SentAt { get; set; }
+    [MaxLength(64)]
+    public string? SentByUserId { get; set; }
+    [MaxLength(320)]
+    public string? SentByEmail { get; set; }
 }
